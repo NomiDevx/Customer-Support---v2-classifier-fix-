@@ -1,0 +1,390 @@
+{
+  "name": "Customer Support - v2 (classifier fix)",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "// FIX: Store original webhook body in a clean, flat object\n// so all downstream nodes can reliably access customer data\n// regardless of how the AI classifier restructures $json\nconst body = $input.first().json.body || $input.first().json;\n\nreturn [{\n  json: {\n    ticketId:     body.ticketId     || `TKT-${Date.now()}`,\n    customerName: body.customerName || 'Unknown',\n    email:        body.email        || '',\n    message:      body.message      || '',\n    rawBody:      body\n  }\n}];"
+      },
+      "id": "69410f9f-a434-4bb5-8f29-3a205e045b91",
+      "name": "Prep - Extract & Normalise Body",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -672,
+        1440
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cond-technical",
+              "leftValue": "={{ $json.category }}",
+              "rightValue": "technical",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b2b7518a-6cb2-42ed-b714-f1f1bbd215e0",
+      "name": "IF - Technical Issue?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        368,
+        1552
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "tech-team@company.com",
+        "subject": "=New Technical Support Ticket #{{ $json.ticketId }}",
+        "message": "=<h2>New Technical Ticket</h2><p><b>Customer:</b> {{ $json.customerName }}</p><p><b>Email:</b> {{ $json.email }}</p><p><b>Message:</b> {{ $json.message }}</p><p><b>Ticket ID:</b> {{ $json.ticketId }}</p>",
+        "options": {}
+      },
+      "id": "502af035-ba56-4f3b-8350-b7e5d8f96183",
+      "name": "Gmail - Notify Tech Team",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        592,
+        1424
+      ],
+      "webhookId": "55f33e82-8954-48a0-9400-84d5dab2286e",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "GY0IP0iFTcK17LvZ",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const orig = $items('Merge - Category + Customer Data', 0, 0)[0].json;\n\nreturn [\n  {\n    json: {\n      ticketId: orig.ticketId,\n      customerName: orig.customerName,\n      email: orig.email,\n      message: orig.message,\n      category: orig.category\n    }\n  }\n];"
+      },
+      "id": "dd0c7ac7-cd8c-4b77-bcf5-07f39402b8ab",
+      "name": "Restore - Customer Data After Branch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        816,
+        1424
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "customer-support",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "000cf87d-0e0e-4a1b-a33e-5e166dd72a5a",
+      "name": "Webhook - New Support Request1",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -976,
+        1424
+      ],
+      "webhookId": "cs-webhook-001"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cond-billing",
+              "leftValue": "={{ $json.category }}",
+              "rightValue": "billing",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e64e57a2-2680-474e-beea-71ac1b11f89c",
+      "name": "IF - Billing Issue?1",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        368,
+        1296
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "billing-team@company.com",
+        "subject": "=New Billing Support Ticket #{{ $json.ticketId }}",
+        "message": "=<h2>New Billing Ticket</h2><p><b>Customer:</b> {{ $json.customerName }}</p><p><b>Email:</b> {{ $json.email }}</p><p><b>Message:</b> {{ $json.message }}</p><p><b>Ticket ID:</b> {{ $json.ticketId }}</p>",
+        "options": {}
+      },
+      "id": "c52d9fa4-9488-4d56-9f17-1043de06dbc5",
+      "name": "Gmail - Notify Billing Team1",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        592,
+        1168
+      ],
+      "webhookId": "d9d1f71e-e50c-4ebf-bfcd-497414410142",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "GY0IP0iFTcK17LvZ",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0B43UL97L1",
+          "mode": "list",
+          "cachedResultName": "managementteam"
+        },
+        "text": "=:ticket: *New Support Ticket Received*\n*Ticket ID:* {{ $json.ticketId }}\n*Customer:* {{ $json.customerName }}\n*Email:* {{ $json.email }}\n*Category:* {{ $json.category }}\n*Message:* {{ $json.message }}",
+        "otherOptions": {}
+      },
+      "id": "11c161f0-4ef4-4ac5-b600-e323fa7b840e",
+      "name": "Slack - Alert Support Team1",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1040,
+        1424
+      ],
+      "webhookId": "cfe13ef9-d3fb-461b-bdaa-ba1cc022c145",
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "4v0pMTBgumPS4wv3",
+          "name": "Slack OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'success', message: 'Your ticket has been received. Our team will get back to you shortly.', ticketId: $json.ticketId, category: $json.category }) }}",
+        "options": {}
+      },
+      "id": "6f67766f-5852-44f8-b711-8e0e8507557a",
+      "name": "Respond - Confirmation1",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1264,
+        1424
+      ]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4.1",
+          "mode": "list",
+          "cachedResultName": "GPT-4.1"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "You are a customer support ticket classifier.\n\nClassify the message into EXACTLY ONE of these categories:\n- billing   → invoices, charges, payments, subscriptions, refunds\n- technical → bugs, errors, crashes, login issues, product not working\n- general   → feature requests, account questions, everything else\n\nRespond with ONLY a raw JSON object on a single line. No markdown, no code fences, no explanation.\nExample: {\"category\":\"billing\"}",
+              "role": "system"
+            },
+            {
+              "content": "={{ $json.rawBody.body.message }}"
+            }
+          ]
+        },
+        "options": {
+          "maxTokens": 20,
+          "temperature": 0
+        }
+      },
+      "id": "113b550e-ad6e-45e6-9f1b-7324e53cd5fe",
+      "name": "OpenAI - Classify Message",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.7,
+      "position": [
+        -448,
+        1440
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const aiRaw = $input.first().json;\n\nlet category = 'general';\n\ntry {\n  // OpenAI response handling\n  const content =\n    aiRaw.message?.content ||\n    aiRaw.choices?.[0]?.message?.content ||\n    aiRaw.content ||\n    aiRaw.text ||\n    '';\n\n  const parsed =\n    typeof content === 'string'\n      ? JSON.parse(content)\n      : content;\n\n  category = (parsed.category || 'general')\n    .toLowerCase()\n    .trim();\n\n  // Allow only valid categories\n  if (!['billing', 'technical', 'general'].includes(category)) {\n    category = 'general';\n  }\n\n} catch (e) {\n  category = 'general';\n}\n\n// FIXED NODE NAME\nconst orig = $items('Prep - Extract & Normalise Body', 0, 0)[0].json;\n\nreturn [\n  {\n    json: {\n      ticketId: orig.ticketId,\n      customerName: orig.customerName,\n      email: orig.email,\n      message: orig.message,\n      rawBody: orig.rawBody,\n      category\n    }\n  }\n];"
+      },
+      "id": "4a0c9168-8a3f-43d3-8729-e3cd8d320a9e",
+      "name": "Code - Parse Category",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -96,
+        1440
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Prep - Extract & Normalise Body": {
+      "main": [
+        [
+          {
+            "node": "OpenAI - Classify Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Technical Issue?": {
+      "main": [
+        [
+          {
+            "node": "Gmail - Notify Tech Team",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Gmail - Notify Tech Team": {
+      "main": [
+        [
+          {
+            "node": "Restore - Customer Data After Branch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Restore - Customer Data After Branch": {
+      "main": [
+        [
+          {
+            "node": "Slack - Alert Support Team1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook - New Support Request1": {
+      "main": [
+        [
+          {
+            "node": "Prep - Extract & Normalise Body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Billing Issue?1": {
+      "main": [
+        [
+          {
+            "node": "Gmail - Notify Billing Team1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IF - Technical Issue?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail - Notify Billing Team1": {
+      "main": [
+        [
+          {
+            "node": "Restore - Customer Data After Branch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack - Alert Support Team1": {
+      "main": [
+        [
+          {
+            "node": "Respond - Confirmation1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI - Classify Message": {
+      "main": [
+        [
+          {
+            "node": "Code - Parse Category",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Parse Category": {
+      "main": [
+        [
+          {
+            "node": "IF - Billing Issue?1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "d4b6b84e-f449-40f8-a515-8ddd730fa082",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "30753312db25ec1e9d2982ea935486b5b05117304713334e109ebe3afde34893"
+  },
+  "id": "tkRsrhqZHFZY2ES4",
+  "tags": []
+}
